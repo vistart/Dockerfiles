@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install PGDG-only extensions (no external library dependencies)
 # Note: TimescaleDB no longer supports PG14 (minimum PG15)
+# pgvector 1.0.0 requires PostgreSQL 15+, so PG14 keeps the PGDG 0.8.7 package.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         postgresql-14-repack \
         postgresql-14-cron \

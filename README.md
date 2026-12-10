@@ -38,6 +38,12 @@ Please choose specific branch which fit for your need.
 - **pg_jsonschema**：上游（supabase/pg_jsonschema）不提供 apt 仓库，改从 GitHub Release
   安装官方 .deb（v0.3.4，包名 `pg-jsonschema-postgresql-<N>`）。仅 PG14–18 提供 amd64/arm64
   包；ppc64le 自动跳过，PG13/PG19（上游未打包）与已停更的 PG9/10/11 不安装。失败被单独兜底。
+- **pgvector**：PGDG 尚未发布 1.0.0 包（截至 2026-12 仍为 0.8.7），且上游 1.0.0 仅支持
+  PG15+（已放弃 PG13/14）。因此 PG15–19 在独立的构建阶段从源码编译 `v1.0.0`
+  （可通过 `PGVECTOR_VERSION` 构建参数调整），PG13/14 继续使用 PGDG 的 0.8.7，
+  PG12 使用最后一个可用版本 0.7.4。升级到 1.0.0 需注意：HNSW 默认启用
+  iterative index scan，IVFFlat 默认 `probes = sqrt(lists)`，索引支持异步 I/O；
+  带距离过滤的查询建议改用 `MATERIALIZED` CTE 或关闭 `hnsw.iterative_scan`。
 
 ### 扩展详细矩阵
 
@@ -51,7 +57,7 @@ Please choose specific branch which fit for your need.
 | **pgrouting** | 2.3.2 | ✗ | ✗ | ✗ | 4.0.1 | 4.0.1 | ✗ | 4.0.1 | 4.0.1 | 4.0.1 | 4.0.1 |
 | **pgroonga** | ✗ | ✗ | ✗ | 3.2.4 | ✗ | 4.1.0 | 4.1.0 | 4.1.0 | 4.1.0 | 4.1.0 | ✗ |
 | **pg_jsonschema** | ✗ | ✗ | ✗ | ✗ | ✗ | 0.3.4 | 0.3.4 | 0.3.4 | 0.3.4 | 0.3.4 | ✗ |
-| **vector** | ✗ | ✗ | ✗ | 0.7.4 | ✗ | ✗ | 0.8.2 | ✗ | ✗ | ✗ | 0.8.6 |
+| **vector** | ✗ | ✗ | ✗ | 0.7.4 | 0.8.7 | 0.8.7 | 1.0.0 | 1.0.0 | 1.0.0 | 1.0.0 | 1.0.0 |
 | **pg_partman** | ✗ | ✗ | ✗ | ✗ | 4.7.4 | 5.4.3 | ✗ | 5.4.3 | 5.4.3 | 5.4.3 | 5.5.0 |
 | **pg_cron** | ✗ | 1.6 | 1.6 | 1.6 | 1.6 | 1.6 | 1.6 | 1.6 | 1.6 | 1.6 | 1.6 |
 | **pg_repack** | 1.3.4 | 1.5.3 | 1.5.3 | 1.5.3 | 1.5.3 | 1.5.3 | 1.5.3 | 1.5.3 | 1.5.3 | 1.5.3 | 1.5.3 |
@@ -103,7 +109,7 @@ PGDG (PostgreSQL Global Development Group) APT 仓库仅提供以下架构的扩
 ### 扩展说明
 
 - **PostGIS**: 地理空间数据支持（PG9 为 postgis-2.3，PG12+ 为 postgis-3）
-- **pgvector**: 向量搜索（PG12+）
+- **pgvector**: 向量搜索（PG12+；PG15–19 为 1.0.0，PG13/14 为 0.8.7，PG12 为 0.7.4）
 - **pg_cron**: 定时任务（PG10+）
 - **pg_repack**: 在线重建表/索引
 - **pglogical**: 逻辑复制（PG10+）

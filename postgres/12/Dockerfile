@@ -17,6 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Same approach as PG13/PG14.
 
 # Install PGDG-only extensions (no external library dependencies)
+# pgvector stays on the PGDG package here: upstream 0.8+ requires PG13+ and
+# 1.0+ requires PG15+, so PG12 can only use the last packaged release (0.7.4).
 RUN apt-get update && apt-get install -y --no-install-recommends \
         postgresql-12-repack \
         postgresql-12-cron \

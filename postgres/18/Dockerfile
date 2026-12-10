@@ -1,4 +1,18 @@
 # syntax=docker/dockerfile:1
+
+# PGDG has not published pgvector 1.0.0 packages yet, and upstream 1.0.0
+# requires PostgreSQL 15+ (PG13/14 support was dropped), so compile it from
+# source instead of relying on postgresql-18-pgvector.
+FROM postgres:18 AS pgvector-builder
+ARG PGVECTOR_VERSION=1.0.0
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential ca-certificates curl postgresql-server-dev-18 \
+    && curl -fsSL "https://github.com/pgvector/pgvector/archive/refs/tags/v${PGVECTOR_VERSION}.tar.gz" \
+         | tar -xz -C /tmp \
+    && make -C "/tmp/pgvector-${PGVECTOR_VERSION}" with_llvm=no \
+    && make -C "/tmp/pgvector-${PGVECTOR_VERSION}" with_llvm=no install \
+    && rm -rf /var/lib/apt/lists/*
+
 FROM postgres:18
 
 SHELL ["/bin/bash", "-euxo", "pipefail", "-c"]
@@ -25,9 +39,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         postgresql-18-pgtap \
         postgresql-18-hypopg \
         postgresql-18-pglogical \
-        postgresql-18-pgvector \
         postgresql-18-pg-hint-plan \
     && rm -rf /var/lib/apt/lists/*
+
+# Install pgvector 1.0.0 built from source in the pgvector-builder stage.
+COPY --from=pgvector-builder /usr/lib/postgresql/18/lib/vector.so /usr/lib/postgresql/18/lib/
+COPY --from=pgvector-builder /usr/share/postgresql/18/extension/vector.control /usr/share/postgresql/18/extension/
+COPY --from=pgvector-builder /usr/share/postgresql/18/extension/vector--*.sql /usr/share/postgresql/18/extension/
 
 # Install extensions with Debian library dependencies (may fail in restricted networks)
 RUN apt-get update && apt-get install -y --no-install-recommends \

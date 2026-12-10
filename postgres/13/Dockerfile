@@ -9,6 +9,7 @@ RUN echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] http://apt.postgres
 
 # Install PGDG-only extensions (no external library dependencies)
 # Note: TimescaleDB no longer supports PG13 (minimum PG15)
+# pgvector 1.0.0 requires PostgreSQL 15+, so PG13 keeps the PGDG 0.8.7 package.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         postgresql-13-repack \

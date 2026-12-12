@@ -35,8 +35,12 @@ jobs:
   transfer:
     runs-on: ubuntu-latest
     steps:
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Install crane
+        run: |
+          CRANE_VERSION=v0.22.1
+          curl -sSL "https://github.com/google/go-containerregistry/releases/download/${CRANE_VERSION}/go-containerregistry_Linux_x86_64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin crane
+          crane version
 
       - name: Login to primary Aliyun Container Registry
         uses: docker/login-action@v3
@@ -68,22 +72,39 @@ jobs:
             fi
           fi
 
-          # Generate tags for all registries
-          TAGS=""
+          # Generate destination references for all registries (see the loop below)
+          echo "Source: $OLD_TAG"
+
+          # Real platform manifests only. Some indexes (e.g. Keycloak on quay.io)
+          # also carry attestation manifests whose platform is unknown/unknown and
+          # whose config media type is application/vnd.oci.empty.v1+json; Aliyun
+          # rejects those with 403, so they are skipped. A single-manifest source
+          # has no .manifests array and is copied directly below.
+          PLATFORM_DIGESTS=$(crane manifest "$OLD_TAG" | jq -r '
+            .manifests[]?
+            | select((.platform.os // "") != "unknown")
+            | select((.annotations["vnd.docker.reference.type"] // "") != "attestation-manifest")
+            | .digest')
+
           IFS=',' read -ra REGISTRIES <<< "${{ inputs.dest_registries }}"
           for registry in "${REGISTRIES[@]}"; do
             registry=$(echo "$registry" | xargs)
-            NEW_TAG="${registry}/${{ inputs.dest_namespace }}/$DEST_IMAGE:${{ inputs.source_tag }}"
-            TAGS="$TAGS --tag $NEW_TAG"
+            DEST_REPO="${registry}/${{ inputs.dest_namespace }}/$DEST_IMAGE"
+            NEW_TAG="${DEST_REPO}:${{ inputs.source_tag }}"
             echo "Destination: $NEW_TAG"
+
+            if [ -z "$PLATFORM_DIGESTS" ]; then
+              crane copy "$OLD_TAG" "$NEW_TAG"
+              continue
+            fi
+
+            MANIFEST_ARGS=""
+            for digest in $PLATFORM_DIGESTS; do
+              crane copy "$OLD_TAG@$digest" "$DEST_REPO@$digest"
+              MANIFEST_ARGS="$MANIFEST_ARGS -m $DEST_REPO@$digest"
+            done
+            # Assemble a fresh index (no base) so reruns are idempotent.
+            crane index append $MANIFEST_ARGS -t "$NEW_TAG"
           done
-
-          echo "Source: $OLD_TAG"
-
-          if ! docker buildx inspect mybuilder >/dev/null 2>&1; then
-              docker buildx create --name mybuilder --use
-          fi
-
-          docker buildx imagetools create $TAGS $OLD_TAG || true
 
           echo "Transfer completed"

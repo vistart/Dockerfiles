@@ -26,7 +26,8 @@ Images are transferred in stages with sequential dependencies:
 Notes:
 - `mysql` uses moving tags plus a pinned calendar-versioned Innovation tag: `latest` / `innovation` always point to the newest Innovation release (calendar versioning `YY.M`, e.g. `26.10`), `lts` to the newest LTS line (`9.7`), while `9.7` / `8.4` track their own LTS lines and `26.10` pins the current Innovation release explicitly.
 - `mongo` `4.4.18` was the last version supporting the `armv8` architecture; upstream froze it in 2023-02, so it is commented out since 2026-11-14 (the image remains available on Aliyun).
-- Stage 12 pulls from **quay.io**, not Docker Hub: `source_image` is the full image name including its registry host, and the destination image is its last path segment (`keycloak`). `docker buildx imagetools create` copies the whole multi-arch manifest index unchanged, so every architecture upstream publishes is preserved. This stage targets the Shanghai registry only.
+- Stage 12 pulls from **quay.io**, not Docker Hub: `source_image` is the full image name including its registry host, and the destination image is its last path segment (`keycloak`). This stage targets the Shanghai registry only.
+- Transfers copy each real platform manifest and reassemble the index with `crane`. Attestation manifests (platform `unknown/unknown`, config media type `application/vnd.oci.empty.v1+json`) are skipped: Aliyun refuses them with `403 Forbidden`, and the previous `docker buildx imagetools create ... || true` therefore pushed nothing while the job still reported success.
 - Legacy tags confirmed to no longer receive upstream updates are commented out (never removed) in `build_and_deploy_staged.yml` — see the maintenance rules at the top of that file. Commented-out images stay available on both Aliyun registries; uncomment an entry if upstream resumes updating.
 
 ## Destination Registry

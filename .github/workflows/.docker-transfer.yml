@@ -5,7 +5,7 @@ on:
       source_image:
         required: true
         type: string
-        description: "Source image name (e.g. redis or redis/redis-stack)"
+        description: "Source image name (e.g. redis, redis/redis-stack or quay.io/keycloak/keycloak)"
       source_tag:
         required: true
         type: string

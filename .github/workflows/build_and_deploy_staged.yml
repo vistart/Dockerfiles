@@ -3,7 +3,9 @@ name: Staged Transfer Docker Images
 # ============================================================================
 # 迁移清单维护规则（自 2026-11-14 起执行）
 #
-# 本 workflow 只负责把 Docker Hub 的上游镜像搬运到 Aliyun 双 registry。
+# 本 workflow 负责把上游镜像搬运到 Aliyun registry。来源默认是 Docker Hub；
+# source_image 也可以写成带 registry 的完整名字（例如
+# quay.io/keycloak/keycloak），此时原样作为 pull 源，dest_image 取最后一段。
 # 标签生命周期如下：
 #
 #   * 上游仍在更新的标签保留在 matrix 中，由每月 15 日的定时任务照常搬运；
@@ -465,6 +467,29 @@ jobs:
       dest_image: ${{ matrix.dest_image }}
       dest_namespace: vistart_public
       dest_registries: "registry.cn-shanghai.aliyuncs.com,registry.us-west-1.aliyuncs.com"
+    secrets:
+      ALIYUN_USERNAME: ${{ secrets.ALIYUN_CR_VISTART_USERNAME }}
+      ALIYUN_PASSWORD: ${{ secrets.ALIYUN_CR_VISTART_PASSWORD }}
+
+  # 第十二阶段：Keycloak（来源是 quay.io，不是 Docker Hub）
+  stage_12_keycloak:
+    needs: stage_11_python
+    strategy:
+      matrix:
+        include:
+          - source_image: quay.io/keycloak/keycloak
+            source_tag: "26.8.2"
+            dest_image: keycloak
+          - source_image: quay.io/keycloak/keycloak
+            source_tag: "latest"
+            dest_image: keycloak
+    uses: ./.github/workflows/.docker-transfer.yml
+    with:
+      source_image: ${{ matrix.source_image }}
+      source_tag: ${{ matrix.source_tag }}
+      dest_image: ${{ matrix.dest_image }}
+      dest_namespace: vistart_public
+      dest_registries: "registry.cn-shanghai.aliyuncs.com"
     secrets:
       ALIYUN_USERNAME: ${{ secrets.ALIYUN_CR_VISTART_USERNAME }}
       ALIYUN_PASSWORD: ${{ secrets.ALIYUN_CR_VISTART_PASSWORD }}
